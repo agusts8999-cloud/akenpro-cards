@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AkenPro Cards</string>
+    <string name="widget_description">Goal utama, progress, dan countdown</string>
+    <string name="shortcut_read_goal">Baca Goal</string>
+    <string name="shortcut_read_goal_long">Baca Goal Card Hari Ini</string>
+    <string name="shortcut_affirmation">Afirmasi</string>
+    <string name="shortcut_affirmation_long">Buka Affirmation Cards</string>
+    <string name="shortcut_journal">Jurnal</string>
+    <string name="shortcut_journal_long">Tulis Prosperity Journal</string>
+</resources>

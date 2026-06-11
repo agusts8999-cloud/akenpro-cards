@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="read_goal"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_read_goal"
+        android:shortcutLongLabel="@string/shortcut_read_goal_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.akenpro.cards"
+            android:targetClass="com.akenpro.cards.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="affirmation"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_affirmation"
+        android:shortcutLongLabel="@string/shortcut_affirmation_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.akenpro.cards"
+            android:targetClass="com.akenpro.cards.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="journal"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_journal"
+        android:shortcutLongLabel="@string/shortcut_journal_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.akenpro.cards"
+            android:targetClass="com.akenpro.cards.MainActivity" />
+    </shortcut>
+</shortcuts>
