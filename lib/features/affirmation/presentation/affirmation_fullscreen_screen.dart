@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:akenpro_cards/core/constants/app_colors.dart';
+import 'package:akenpro_cards/core/models/affirmation_model.dart';
 import 'package:akenpro_cards/core/providers/providers.dart';
 import 'package:akenpro_cards/core/services/tts_service.dart';
+import 'package:akenpro_cards/l10n/generated/app_localizations.dart';
 
 class AffirmationFullscreenScreen extends ConsumerStatefulWidget {
   const AffirmationFullscreenScreen({super.key, this.startIndex = 0});
@@ -33,19 +35,22 @@ class _AffirmationFullscreenScreenState extends ConsumerState<AffirmationFullscr
     super.dispose();
   }
 
-  Future<void> _playCurrent(List<dynamic> list) async {
+  Future<void> _playCurrent(List<AffirmationModel> list) async {
+    final locale = ref.read(localeProvider);
     final item = list[_currentIndex];
     await ref.read(ttsServiceProvider).speakAffirmation(
-          text: item.content as String,
-          title: item.title as String,
-          affirmationId: item.id as int,
+          text: item.contentFor(locale),
+          title: item.titleFor(locale),
+          affirmationId: item.id,
         );
-    await ref.read(affirmationRepositoryProvider).incrementReadCount(item.id as int);
+    await ref.read(affirmationRepositoryProvider).incrementReadCount(item.id);
     ref.invalidate(statisticsProvider);
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final locale = ref.watch(localeProvider);
     final affirmations = ref.watch(affirmationsProvider((category: null, query: null)));
     final playback = ref.watch(ttsPlaybackProvider).valueOrNull ?? const TtsPlaybackInfo();
 
@@ -53,7 +58,7 @@ class _AffirmationFullscreenScreenState extends ConsumerState<AffirmationFullscr
       backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: IconButton(icon: const Icon(Icons.close), onPressed: () => context.pop()),
-        title: const Text('Suara Master', style: TextStyle(fontSize: 14)),
+        title: Text(l10n.masterVoice, style: const TextStyle(fontSize: 14)),
         actions: [
           IconButton(
             icon: Icon(_autoPlayOnSwipe ? Icons.sync : Icons.sync_disabled),
@@ -90,7 +95,7 @@ class _AffirmationFullscreenScreenState extends ConsumerState<AffirmationFullscr
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            item.title,
+                            item.titleFor(locale),
                             style: const TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
@@ -100,7 +105,7 @@ class _AffirmationFullscreenScreenState extends ConsumerState<AffirmationFullscr
                           ),
                           const SizedBox(height: 32),
                           Text(
-                            item.content,
+                            item.contentFor(locale),
                             style: const TextStyle(fontSize: 20, height: 1.8),
                             textAlign: TextAlign.center,
                           ),

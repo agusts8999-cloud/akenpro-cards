@@ -19,12 +19,24 @@ class DashboardScreen extends ConsumerWidget {
     return 'Selamat Malam';
   }
 
+  bool _isMorning() {
+    final hour = DateTime.now().hour;
+    return hour >= 5 && hour < 12;
+  }
+
+  bool _isNightReprogramming() {
+    final hour = DateTime.now().hour;
+    return hour >= 21 && hour < 23;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final favoriteGoal = ref.watch(favoriteGoalProvider);
     final stats = ref.watch(statisticsProvider);
     final affirmations = ref.watch(affirmationsProvider((category: null, query: null)));
     final scoreService = ref.watch(scoreServiceProvider);
+    final dailyMedia = ref.watch(dailyMediaPickProvider);
+    final nightMedia = ref.watch(nightMediaRecommendationsProvider);
 
     final dailyQuote = affirmations.maybeWhen(
       data: (list) {
@@ -92,6 +104,106 @@ class DashboardScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
+            if (_isMorning())
+              GoldCard(
+                onTap: () => context.push('/goals/review'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.wb_sunny_outlined, color: AppColors.primary),
+                        SizedBox(width: 8),
+                        Text('Daily Goal Review', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    favoriteGoal.maybeWhen(
+                      data: (goal) => Text(
+                        goal == null
+                            ? 'Mulai hari dengan Goal Wizard'
+                            : 'Tujuan: ${goal.title}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      orElse: () => const Text('Memuat goal...'),
+                    ),
+                  ],
+                ),
+              ),
+            if (_isMorning()) const SizedBox(height: 16),
+            dailyMedia.when(
+              data: (pick) {
+                if (pick == null) return const SizedBox.shrink();
+                return Column(
+                  children: [
+                    GoldCard(
+                      onTap: () => context.push('/media/detail/${pick.id}'),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.play_circle_outline, color: AppColors.primary, size: 36),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Pengembangan Diri Hari Ini',
+                                    style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 4),
+                                Text('Luangkan 10 menit. Video pilihan: ${pick.title}',
+                                    maxLines: 2, overflow: TextOverflow.ellipsis),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                );
+              },
+              loading: () => const SizedBox.shrink(),
+              error: (_, __) => const SizedBox.shrink(),
+            ),
+            if (_isNightReprogramming())
+              nightMedia.when(
+                data: (items) {
+                  if (items.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    children: [
+                      GoldCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(Icons.nightlight_round, color: AppColors.primary),
+                                SizedBox(width: 8),
+                                Text('Night Reprogramming', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            const Text('Rekomendasi 21:00–23:00: audio afirmasi, visualisasi, motivasi.'),
+                            const SizedBox(height: 8),
+                            ...items.take(3).map(
+                              (m) => ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.headphones, size: 20),
+                                title: Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                onTap: () => context.push('/media/detail/${m.id}'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                  );
+                },
+                loading: () => const SizedBox.shrink(),
+                error: (_, __) => const SizedBox.shrink(),
+              ),
             stats.when(
               data: (data) {
                 final score = data['prosperity_score'] ?? 0;
@@ -168,6 +280,8 @@ class DashboardScreen extends ConsumerWidget {
               runSpacing: 12,
               children: [
                 _QuickAction(icon: Icons.flag, label: 'Read Goal', onTap: () => context.go('/goals')),
+                _QuickAction(icon: Icons.auto_fix_high, label: 'Goal Wizard', onTap: () => context.push('/goals/wizard')),
+                _QuickAction(icon: Icons.video_library, label: 'Media', onTap: () => context.push('/media')),
                 _QuickAction(icon: Icons.auto_awesome, label: 'Affirmation', onTap: () => context.go('/affirmations')),
                 _QuickAction(icon: Icons.mic, label: 'Audio', onTap: () => context.push('/audio')),
                 _QuickAction(icon: Icons.edit_note, label: 'Journal', onTap: () => context.go('/journal')),

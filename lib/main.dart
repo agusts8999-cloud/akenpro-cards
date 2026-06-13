@@ -1,22 +1,24 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/date_symbol_data_local.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:akenpro_cards/core/constants/app_constants.dart';
-import 'package:akenpro_cards/core/database/database_helper.dart';
 import 'package:akenpro_cards/core/providers/providers.dart';
+import 'package:akenpro_cards/core/providers/startup_provider.dart';
 import 'package:akenpro_cards/core/routes/app_router.dart';
+import 'package:akenpro_cards/core/services/startup_service.dart';
+import 'package:akenpro_cards/core/services/locale_service.dart';
 import 'package:akenpro_cards/core/theme/app_theme.dart';
-import 'package:akenpro_cards/core/widgets/app_logo.dart';
 import 'package:akenpro_cards/features/settings/presentation/app_lock_screen.dart';
+import 'package:akenpro_cards/features/splash/presentation/splash_screen.dart';
+import 'package:akenpro_cards/l10n/generated/app_localizations.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('id_ID');
-  await DatabaseHelper.instance.database;
   runApp(const ProviderScope(child: AkenProCardsApp()));
 }
 
@@ -29,38 +31,47 @@ class AkenProCardsApp extends ConsumerStatefulWidget {
 
 class _AkenProCardsAppState extends ConsumerState<AkenProCardsApp>
     with WidgetsBindingObserver {
-  bool _initialized = false;
   bool _locked = false;
+  bool _backgroundStarted = false;
+  DateTime? _pausedAt;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _bootstrap();
   }
 
-  Future<void> _bootstrap() async {
-    // Tampilkan UI secepat mungkin — jangan blokir di service berat.
-    final lockEnabled = await ref.read(appLockServiceProvider).isLockEnabled();
-    if (mounted) {
-      setState(() {
-        _initialized = true;
-        _locked = lockEnabled;
-      });
+  void _onStartupReady(StartupState startup) {
+    if (startup.shouldLockOnStartup) {
+      setState(() => _locked = true);
     }
-
-    // Inisialisasi service berat di background setelah UI tampil.
-    unawaited(_initBackgroundServices());
+    if (!_backgroundStarted) {
+      _backgroundStarted = true;
+      unawaited(_initBackgroundServices());
+    }
   }
 
   Future<void> _initBackgroundServices() async {
+    await _safeInit('cloud', () => ref.read(cloudServiceProvider).initialize());
     await _safeInit('tts', () => ref.read(ttsServiceProvider).initialize());
     await _safeInit('widget', () => ref.read(widgetServiceProvider).initialize());
     await _safeInit(
       'notifications',
       () => ref.read(notificationServiceProvider).initialize(),
     );
-    // Audio background di-init saat user buka halaman Audio, bukan di startup.
+
+    ref.read(notificationServiceProvider).onNotificationTap = (response) {
+      final payload = response.payload;
+      if (payload == 'fullscreen_reminder' || payload == 'goal_card') {
+        SharedPreferences.getInstance().then((prefs) {
+          if (prefs.getBool(AppConstants.focusModeKey) == true) {
+            rootNavigatorKey.currentContext?.push('/reminder/fullscreen');
+          }
+        });
+      }
+    };
+
+    await ref.read(smartReminderServiceProvider).logActivity('app_open');
   }
 
   Future<void> _safeInit(String name, Future<void> Function() action) async {
@@ -71,23 +82,28 @@ class _AkenProCardsAppState extends ConsumerState<AkenProCardsApp>
     }
   }
 
-  Future<void> _unlock() async {
-    final result = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => const AppLockScreen(isUnlockMode: true),
-      ),
-    );
-    if (result == true && mounted) {
-      setState(() => _locked = false);
-    }
+  void _onUnlocked() {
+    if (mounted) setState(() => _locked = false);
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      ref.read(appLockServiceProvider).isLockEnabled().then((enabled) {
-        if (enabled && mounted) setState(() => _locked = true);
-      });
+  void didChangeAppLifecycleState(AppLifecycleState state) async {
+    final startup = ref.read(startupProvider);
+    if (!startup.isReady) return;
+
+    final lockService = ref.read(appLockServiceProvider);
+    final mode = await lockService.getLockMode();
+    if (mode == LockMode.none) return;
+
+    if (state == AppLifecycleState.paused) {
+      _pausedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      var shouldLock = lockService.shouldLockOnResume(mode);
+      if (_pausedAt != null) {
+        final idle = DateTime.now().difference(_pausedAt!);
+        shouldLock = shouldLock || lockService.shouldLockOnIdle(mode, idle);
+      }
+      if (shouldLock && mounted) setState(() => _locked = true);
     }
   }
 
@@ -99,55 +115,48 @@ class _AkenProCardsAppState extends ConsumerState<AkenProCardsApp>
 
   @override
   Widget build(BuildContext context) {
-    if (!_initialized) {
-      return MaterialApp(
-        theme: AppTheme.dark,
-        home: const Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AppLogo(size: 160, showTagline: true),
-                SizedBox(height: 32),
-                CircularProgressIndicator(),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
+    ref.listen(startupProvider, (previous, next) {
+      if (next.isReady && previous?.isReady != true) {
+        _onStartupReady(next);
+      }
+    });
 
     if (_locked) {
+      final locale = ref.watch(localeProvider);
       return MaterialApp(
         theme: AppTheme.dark,
-        home: Builder(
-          builder: (context) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
-            return const Scaffold(
-              body: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AppLogo(size: 100),
-                    SizedBox(height: 24),
-                    Icon(Icons.lock_outline, size: 48),
-                    SizedBox(height: 12),
-                    Text('AkenPro Cards Terkunci'),
-                  ],
-                ),
-              ),
-            );
-          },
+        locale: locale,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: LocaleService.supportedLocales,
+        home: AppLockScreen(
+          isUnlockMode: true,
+          onUnlocked: _onUnlocked,
         ),
       );
     }
 
     final router = ref.watch(routerProvider);
+    final locale = ref.watch(localeProvider);
+
     return MaterialApp.router(
       title: AppConstants.appName,
       theme: AppTheme.dark,
       debugShowCheckedModeBanner: false,
+      locale: locale,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: LocaleService.supportedLocales,
       routerConfig: router,
+      builder: (context, child) => child ?? const SplashScreen(),
     );
   }
 }

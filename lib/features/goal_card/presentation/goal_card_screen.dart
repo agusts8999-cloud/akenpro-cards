@@ -14,9 +14,22 @@ class GoalCardScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Goal Card')),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push('/goals/form'),
-        child: const Icon(Icons.add),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FloatingActionButton.extended(
+            heroTag: 'wizard',
+            onPressed: () => context.push('/goals/wizard'),
+            icon: const Icon(Icons.auto_fix_high),
+            label: const Text('Wizard'),
+          ),
+          const SizedBox(height: 12),
+          FloatingActionButton(
+            heroTag: 'add',
+            onPressed: () => context.push('/goals/form'),
+            child: const Icon(Icons.add),
+          ),
+        ],
       ),
       body: goals.when(
         data: (list) {

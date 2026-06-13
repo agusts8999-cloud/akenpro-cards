@@ -57,6 +57,14 @@ class _GoalFormScreenState extends ConsumerState<GoalFormScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    if (widget.goalId == null) {
+      final isPremium = await ref.read(premiumServiceProvider).isPremium();
+      final goals = await ref.read(goalRepositoryProvider).getAll();
+      if (!isPremium && goals.length >= AppConstants.freeGoalLimit) {
+        if (mounted) context.push('/paywall');
+        return;
+      }
+    }
     final repo = ref.read(goalRepositoryProvider);
     final now = DateTime.now();
     final goal = GoalModel(

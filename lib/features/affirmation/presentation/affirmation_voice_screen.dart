@@ -18,9 +18,10 @@ class _AffirmationVoiceScreenState extends ConsumerState<AffirmationVoiceScreen>
   bool _loopAll = false;
 
   Future<void> _playItem(AffirmationModel item) async {
+    final locale = ref.read(localeProvider);
     await ref.read(ttsServiceProvider).speakAffirmation(
-          text: item.content,
-          title: item.title,
+          text: item.contentFor(locale),
+          title: item.titleFor(locale),
           affirmationId: item.id,
         );
     await ref.read(affirmationRepositoryProvider).incrementReadCount(item.id);
@@ -29,14 +30,16 @@ class _AffirmationVoiceScreenState extends ConsumerState<AffirmationVoiceScreen>
 
   Future<void> _playAll(List<AffirmationModel> items) async {
     if (items.isEmpty) return;
+    final locale = ref.read(localeProvider);
     final queue = items
-        .map((a) => (id: a.id, title: a.title, content: a.content))
+        .map((a) => (id: a.id, title: a.titleFor(locale), content: a.contentFor(locale)))
         .toList();
     await ref.read(ttsServiceProvider).playQueue(queue, loop: _loopAll);
   }
 
   @override
   Widget build(BuildContext context) {
+    final locale = ref.watch(localeProvider);
     final affirmations = ref.watch(affirmationsProvider((category: null, query: null)));
     final playback = ref.watch(ttsPlaybackProvider).valueOrNull ?? const TtsPlaybackInfo();
 
@@ -121,8 +124,8 @@ class _AffirmationVoiceScreenState extends ConsumerState<AffirmationVoiceScreen>
                           color: isActive ? Colors.black : AppColors.textMuted,
                         ),
                       ),
-                      title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text(item.content, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      title: Text(item.titleFor(locale), style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text(item.contentFor(locale), maxLines: 2, overflow: TextOverflow.ellipsis),
                       trailing: IconButton(
                         icon: Icon(
                           isActive ? Icons.pause_circle_filled : Icons.play_circle_fill,

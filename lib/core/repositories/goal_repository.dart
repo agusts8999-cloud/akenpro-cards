@@ -38,6 +38,9 @@ class GoalRepository {
 
   Future<int> insert(GoalModel goal) async {
     final db = await _db.database;
+    if (goal.isFavorite) {
+      await db.update('goals', {'is_favorite': 0});
+    }
     final map = Map<String, dynamic>.from(goal.toMap())..remove('id');
     final id = await db.insert('goals', map);
     await _widget.updateWidget();
@@ -84,6 +87,20 @@ class GoalRepository {
       'goals',
       {
         'is_favorite': goal.isFavorite ? 0 : 1,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    await _widget.updateWidget();
+  }
+
+  Future<void> updateTodayAction(int id, String action) async {
+    final db = await _db.database;
+    await db.update(
+      'goals',
+      {
+        'today_action': action,
         'updated_at': DateTime.now().toIso8601String(),
       },
       where: 'id = ?',

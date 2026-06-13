@@ -1,0 +1,14 @@
+{
+  "name": "Prosperity Pack",
+  "description": "Additional prosperity affirmations",
+  "slug": "prosperity",
+  "cards": [
+    {
+      "title_id": "Aliran Kemakmuran",
+      "title_en": "Flow of Prosperity",
+      "content_id": "Kemakmuran mengalir ke hidup saya dengan mudah dan alami.",
+      "content_en": "Prosperity flows into my life easily and naturally.",
+      "category": "PROSPERITY"
+    }
+  ]
+}

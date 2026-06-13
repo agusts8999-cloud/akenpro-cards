@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:akenpro_cards/core/constants/app_colors.dart';
+import 'package:akenpro_cards/core/constants/app_constants.dart';
 import 'package:akenpro_cards/core/models/vision_board_model.dart';
 import 'package:akenpro_cards/core/providers/providers.dart';
 
@@ -20,9 +22,15 @@ class _VisionBoardScreenState extends ConsumerState<VisionBoardScreen> {
   final _picker = ImagePicker();
 
   Future<void> _addImage() async {
+    final isPremium = await ref.read(premiumServiceProvider).isPremium();
+    final repo = ref.read(visionBoardRepositoryProvider);
+    final existing = await repo.getAll();
+    if (!isPremium && existing.length >= AppConstants.freeVisionLimit) {
+      if (mounted) context.push('/paywall');
+      return;
+    }
     final picked = await _picker.pickImage(source: ImageSource.gallery);
     if (picked == null) return;
-    final repo = ref.read(visionBoardRepositoryProvider);
     final path = await repo.copyImageToAppDir(picked.path);
     final items = await repo.getAll();
     await repo.insert(VisionBoardModel(

@@ -3,12 +3,14 @@ import 'dart:math';
 import 'package:akenpro_cards/core/database/database_helper.dart';
 import 'package:akenpro_cards/core/models/affirmation_model.dart';
 import 'package:akenpro_cards/core/services/score_service.dart';
+import 'package:akenpro_cards/core/services/smart_reminder_service.dart';
 
 class AffirmationRepository {
-  AffirmationRepository(this._db, this._score);
+  AffirmationRepository(this._db, this._score, this._smartReminder);
 
   final DatabaseHelper _db;
   final ScoreService _score;
+  final SmartReminderService _smartReminder;
   final _random = Random();
 
   Future<List<AffirmationModel>> getAll({String? category, String? query}) async {
@@ -20,14 +22,14 @@ class AffirmationRepository {
       args.add(category);
     }
     if (query != null && query.isNotEmpty) {
-      where += ' AND (title LIKE ? OR content LIKE ?)';
-      args.addAll(['%$query%', '%$query%']);
+      where += ' AND (title_id LIKE ? OR title_en LIKE ? OR content_id LIKE ? OR content_en LIKE ?)';
+      args.addAll(['%$query%', '%$query%', '%$query%', '%$query%']);
     }
     final rows = await db.query(
       'affirmation_cards',
       where: where,
       whereArgs: args.isEmpty ? null : args,
-      orderBy: 'is_favorite DESC, title ASC',
+      orderBy: 'is_favorite DESC, title_id ASC',
     );
     return rows.map(AffirmationModel.fromMap).toList();
   }
@@ -44,8 +46,8 @@ class AffirmationRepository {
     return AffirmationModel.fromMap(rows.first);
   }
 
-  Future<AffirmationModel?> getRandom() async {
-    final all = await getAll();
+  Future<AffirmationModel?> getRandom({String? category}) async {
+    final all = await getAll(category: category);
     if (all.isEmpty) return null;
     return all[_random.nextInt(all.length)];
   }
@@ -89,5 +91,14 @@ class AffirmationRepository {
       whereArgs: [id],
     );
     await _score.logActivity('affirmation_read');
+    await _smartReminder.logActivity('affirmation_read');
+  }
+
+  Future<int> countDefaultCards() async {
+    final db = await _db.database;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as c FROM affirmation_cards WHERE is_default = 1',
+    );
+    return (result.first['c'] as int?) ?? 0;
   }
 }

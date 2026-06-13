@@ -16,6 +16,8 @@ class ScoreService {
         return AppConstants.scoreJournalEntry;
       case 'audio_session':
         return AppConstants.scoreAudioSession;
+      case 'media_session':
+        return AppConstants.scoreMediaSession;
       default:
         return 0;
     }
@@ -30,6 +32,8 @@ class ScoreService {
       case 'journal_entry':
         return 'total_journal_entries';
       case 'audio_session':
+        return 'listening_duration';
+      case 'media_session':
         return 'listening_duration';
       default:
         return '';
